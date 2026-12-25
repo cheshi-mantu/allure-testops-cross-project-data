@@ -57,6 +57,8 @@ export class JiraClient {
     try {
       res = await fetch(url, {
         method,
+        // A redirect is reported, not followed: the request carries the credentials.
+        redirect: "manual",
         headers: {
           Authorization: `Basic ${Buffer.from(`${this.c.email}:${this.c.token}`).toString("base64")}`,
           Accept: "application/json",
@@ -69,14 +71,17 @@ export class JiraClient {
       const cause = e instanceof Error && e.cause instanceof Error ? e.cause.message : e instanceof Error ? e.message : String(e);
       throw new JiraError(`Cannot reach ${url.origin}: ${cause}`);
     }
+    if (res.status >= 300 && res.status < 400) {
+      throw new JiraError(`${url.origin} answers with a redirect: enter the final address of the Jira site`, res.status);
+    }
     if (!res.ok) {
       const text = await res.text().catch(() => "");
-      let detail = text.slice(0, 200);
+      let detail = "";
       try {
         const parsed = JSON.parse(text) as { errorMessages?: string[]; message?: string };
         detail = parsed.errorMessages?.join("; ") || parsed.message || detail;
       } catch {
-        // keep the raw text
+        detail = "the answer is not JSON";
       }
       throw new JiraError(`Jira ${res.status} ${res.statusText} for ${method} ${url.pathname}${detail ? `: ${detail}` : ""}`, res.status);
     }

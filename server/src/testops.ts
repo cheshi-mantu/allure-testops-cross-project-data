@@ -222,13 +222,19 @@ export class TestOpsClient {
   }
 }
 
+/** Redirects are reported, not followed: a request carries the token, and it belongs to the configured address only. */
 async function timedFetch(url: URL, init: RequestInit): Promise<Response> {
+  let res: Response;
   try {
-    return await fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    res = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   } catch (e) {
     const cause = e instanceof Error && e.cause instanceof Error ? `: ${e.cause.message}` : "";
     throw new TestOpsError(`Cannot reach ${url.origin}${cause || (e instanceof Error ? `: ${e.message}` : "")}`);
   }
+  if (res.status >= 300 && res.status < 400) {
+    throw new TestOpsError(`${url.origin} answers with a redirect: enter the final address of Allure TestOps, including https://`, res.status);
+  }
+  return res;
 }
 
 async function errorDetails(res: Response): Promise<string> {
@@ -239,6 +245,6 @@ async function errorDetails(res: Response): Promise<string> {
     const msg = body.message ?? body.error_description ?? body.error;
     return msg ? `: ${msg}` : "";
   } catch {
-    return `: ${text.slice(0, 200)}`;
+    return " (the answer is not JSON)";
   }
 }
