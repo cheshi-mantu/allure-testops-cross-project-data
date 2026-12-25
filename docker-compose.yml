@@ -16,9 +16,19 @@ services:
     container_name: allure-testops-cross-project-data
     restart: unless-stopped
     ports:
-      - "${ANALYTICS_PORT:-8080}:8080"
+      # The application has no authentication, so by default only this computer
+      # can reach it. ANALYTICS_BIND=0.0.0.0 opens it to the network.
+      - "${ANALYTICS_BIND:-127.0.0.1}:${ANALYTICS_PORT:-8080}:8080"
     volumes:
       - analytics-data:/app/data
+    # Nothing but the data volume is writable.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   analytics-data:

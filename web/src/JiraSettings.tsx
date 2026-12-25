@@ -113,7 +113,7 @@ export function JiraSettings({ config, onSaved }: { config: PublicConfig; onSave
         <Form.Item
           name="jiraToken"
           label="API token"
-          extra={config.jiraTokenSet ? `Token ${config.jiraTokenHint} is saved. Leave the field empty to keep it.` : undefined}
+          extra={config.jiraTokenSet ? `Token ${config.jiraTokenHint} is saved. Leave the field empty to keep it, enter it again if the site changes.` : undefined}
           rules={[{ required: !config.jiraTokenSet, message: "Enter a Jira API token" }]}
         >
           <Input.Password placeholder={config.jiraTokenSet ? "••••••••" : ""} autoComplete="off" />

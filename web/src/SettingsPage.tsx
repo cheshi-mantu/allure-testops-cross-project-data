@@ -83,7 +83,7 @@ export function SettingsPage({ config, onSaved }: { config: PublicConfig; onSave
             name="token"
             label="API token"
             extra={
-              config.tokenSet ? `Token ${config.tokenHint} is saved. Leave the field empty to keep it.` : "Allure TestOps user profile → API tokens"
+              config.tokenSet ? `Token ${config.tokenHint} is saved. Leave the field empty to keep it, enter it again if the endpoint changes.` : "Allure TestOps user profile → API tokens"
             }
             rules={[{ required: !config.tokenSet, message: "Enter an API token" }]}
           >

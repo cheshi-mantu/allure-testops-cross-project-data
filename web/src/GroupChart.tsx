@@ -4,6 +4,7 @@ import * as echarts from "echarts/core";
 import { SunburstChart, TreemapChart } from "echarts/charts";
 import { TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
+import { escapeHtml } from "./html";
 import type { TreeRow } from "./tree";
 
 echarts.use([SunburstChart, TreemapChart, TooltipComponent, CanvasRenderer]);
@@ -31,8 +32,6 @@ interface Node {
 interface Item {
   automated: boolean | null;
 }
-
-const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** Red for manual, green for automated, grey when unknown. */
 function shareColor(auto: number, manual: number): string {
@@ -109,7 +108,7 @@ function tooltip(n: Node): string {
   const known = n.auto + n.manual;
   const pct = known > 0 ? `${Math.round((n.auto / known) * 100)}% automated` : "automation unknown";
   const split = Math.abs(n.value - n.count) > 0.01 ? `<br/>weight on the chart: ${n.value.toFixed(1)} (shared with other groups)` : "";
-  return `${escape(n.groupTitle)}: <b>${escape(n.name)}</b><br/>${n.count} test case(s): auto ${n.auto}, manual ${n.manual}<br/>${pct}${split}`;
+  return `${escapeHtml(n.groupTitle)}: <b>${escapeHtml(n.name)}</b><br/>${n.count} test case(s): auto ${n.auto}, manual ${n.manual}<br/>${pct}${split}`;
 }
 
 export function GroupChart<T extends Item>({

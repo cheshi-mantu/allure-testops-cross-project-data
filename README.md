@@ -51,12 +51,12 @@ There are two compose files:
 | `docker-compose.yml` (default) | `ghcr.io/cheshi-mantu/allure-testops-cross-project-data`, pulled on every `up` | kept in the `analytics-data` volume |
 | `compose.build.yaml` | built locally from source | lost |
 
-A specific release is selected with `ANALYTICS_TAG` (for example `ANALYTICS_TAG=0.2.0`, `latest` by default). The host port is set with `ANALYTICS_PORT` in both files (8080 by default). `docker compose down -v` also deletes the saved settings.
+A specific release is selected with `ANALYTICS_TAG` (for example `ANALYTICS_TAG=0.2.0`, `latest` by default). The host port is set with `ANALYTICS_PORT` in both files (8080 by default). Only the computer that runs the container can reach the application; to open it to the network set `ANALYTICS_BIND=0.0.0.0` (see [Security](#security) first). `docker compose down -v` also deletes the saved settings.
 
 Without compose:
 
 ```bash
-docker run -d --name allure-testops-cross-project-data -p 8080:8080 ghcr.io/cheshi-mantu/allure-testops-cross-project-data:latest
+docker run -d --name allure-testops-cross-project-data -p 127.0.0.1:8080:8080 ghcr.io/cheshi-mantu/allure-testops-cross-project-data:latest
 ```
 
 Open http://localhost:8080. On the **Settings** tab, enter the Allure TestOps URL and an API token (Allure TestOps user profile → API tokens). The auto refresh periods are set there too.
@@ -166,11 +166,19 @@ Requests use basic authentication with the email and API token.
 - **Cost of launch details.** Unresolved and muted counts take a request each per launch, and open launches need one more for result counts. A closed launch without unresolved results is dropped after the first request.
 - **Cost of defect details.** Matchers, test results and launches take three requests per defect. On an instance with thousands of defects a crawl takes noticeable time, so defect auto refresh is off by default.
 - **Cost of test case details.** The first load requests details for every test case, one request each; later refreshes only for new and changed ones.
-- **Access to the application.** The application itself has no authentication: anyone who opens the page sees the data and can change the settings. Expose it on an internal network only.
+- **Access to the application.** The application itself has no authentication, see [Security](#security).
 - The application sees only the projects the token owner has access to.
 
 - **Matching issues.** A link counts when its name equals a Jira issue key; the link URL is not compared with the Jira site, so keys of another Jira with the same project keys would match too.
 - **Deleted Jira issues** stay in the table until the next daily full load.
+
+## Security
+
+- **No authentication.** Anyone who can open the application sees the data, can change the settings and can set test case statuses on behalf of the token owner. The compose files therefore publish the port on `127.0.0.1` only. Before setting `ANALYTICS_BIND=0.0.0.0`, put a reverse proxy with authentication in front of it, or limit it to a trusted network.
+- **Tokens** are stored on the server and never returned to the browser. A saved token is used only with the address it was saved for: after changing the Allure TestOps endpoint or the Jira site, enter the token again.
+- **Redirects** of Allure TestOps and Jira are not followed, so a token cannot travel to another address. Enter the final address, including `https://`.
+- **API calls.** Every request to `/api` other than `GET` needs the `Content-Type: application/json` header, even without a body. This keeps pages of other sites from sending such requests through the user's browser.
+- **Container.** It runs as a non-root user and holds no package managers. The compose files also make its file system read-only except the data volume and drop all Linux capabilities.
 
 ## Examples
 

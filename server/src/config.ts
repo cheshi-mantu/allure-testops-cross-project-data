@@ -96,6 +96,10 @@ export function normalizeEndpoint(value: string): string {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("Endpoint must be an http(s) URL");
   }
+  // The address is shown in the UI, so it must not carry credentials.
+  if (url.username || url.password || url.search || url.hash) {
+    throw new Error("Endpoint must be a plain address");
+  }
   return trimmed;
 }
 

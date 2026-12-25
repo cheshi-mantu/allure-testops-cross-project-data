@@ -10,6 +10,7 @@ import { applyStatus, collectRuns, workflows, type RunsData } from "./runs.js";
 import { collectTestCases, requestFullReload, type TestCasesData } from "./testcases.js";
 import { getConfig, isConfigured, normalizeEndpoint, normalizeRefresh, REFRESH_KEYS, saveConfig, toPublic, type RefreshKey } from "./config.js";
 import { Dataset, ThrottledError, type SnapshotStore } from "./dataset.js";
+import { requireJson, securityHeaders } from "./security.js";
 import { TestOpsClient, TestOpsError } from "./testops.js";
 
 let client: TestOpsClient | null = null;
@@ -80,6 +81,17 @@ function requireConfigured(): void {
   if (!isConfigured()) throw new HttpError(409, "Allure TestOps connection is not configured");
 }
 
+/**
+ * The token to use with `url`: the given one, or the stored one if it was
+ * stored for the same address. A stored token is never sent anywhere else.
+ */
+function tokenFor(url: string, given: unknown, storedUrl: string, storedToken: string): string {
+  const token = String(given ?? "").trim();
+  if (token || !storedToken) return token;
+  if (url !== storedUrl) throw new HttpError(400, "The address differs from the saved one: enter the API token again");
+  return storedToken;
+}
+
 function parseConnection(body: Record<string, unknown>): { endpoint: string; token: string } {
   let endpoint: string;
   try {
@@ -87,7 +99,8 @@ function parseConnection(body: Record<string, unknown>): { endpoint: string; tok
   } catch {
     throw new HttpError(400, "Invalid endpoint: expected a URL like https://testops.example.com");
   }
-  const token = String(body.token ?? "").trim() || getConfig().token;
+  const cfg = getConfig();
+  const token = tokenFor(endpoint, body.token, cfg.endpoint, cfg.token);
   if (!token) throw new HttpError(400, "API token is required");
   return { endpoint, token };
 }
@@ -102,6 +115,9 @@ async function probe(endpoint: string, token: string): Promise<number> {
 }
 
 const app = express();
+app.disable("x-powered-by");
+app.use(securityHeaders);
+app.use("/api", requireJson);
 app.use(express.json());
 
 app.get("/api/config", (_req, res) => {
@@ -176,7 +192,8 @@ function parseJira(body: Record<string, unknown>): { url: string; email: string;
     throw new HttpError(400, "Invalid Jira URL: expected a URL like https://your-site.atlassian.net");
   }
   const email = String(body.jiraEmail ?? "").trim();
-  const token = String(body.jiraToken ?? "").trim() || getConfig().jiraToken;
+  const cfg = getConfig();
+  const token = tokenFor(url, body.jiraToken, cfg.jiraUrl, cfg.jiraToken);
   if (!email || !token) throw new HttpError(400, "Jira email and API token are required");
   return { url, email, token };
 }
@@ -312,6 +329,12 @@ if (existsSync(webRoot)) {
   app.get("/{*path}", (_req, res) => res.sendFile(join(webRoot, "index.html")));
 }
 
+/** Errors Express raises itself for bad requests, such as malformed JSON. */
+function isClientError(err: unknown): err is { status: number } {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === "number" && status >= 400 && status < 500;
+}
+
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof ThrottledError) {
     res.status(429).set("Retry-After", String(err.retryAfterSec)).json({ error: err.message, retryAfterSec: err.retryAfterSec });
@@ -319,9 +342,12 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     res.status(err.status).json({ error: err.message });
   } else if (err instanceof TestOpsError) {
     res.status(502).json({ error: err.message });
+  } else if (isClientError(err)) {
+    res.status(err.status).json({ error: "Invalid request" });
   } else {
+    // The details stay in the log.
     console.error(err);
-    res.status(500).json({ error: err instanceof Error ? err.message : "Internal error" });
+    res.status(500).json({ error: "Internal error" });
   }
 });
 

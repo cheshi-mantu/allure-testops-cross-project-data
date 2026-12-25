@@ -6,6 +6,7 @@ import { BarChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import { api, type CoverageData, type JiraIssue, type LinkedEntity } from "./api";
+import { escapeHtml } from "./html";
 import { RefreshBar } from "./RefreshBar";
 import { buildTree, itemSorter, type TreeRow } from "./tree";
 import { TreeCell } from "./TreeCell";
@@ -124,7 +125,7 @@ function CoverageChart({ rows, by }: { rows: Row[]; by: By }) {
       const t = byType.get(type)!;
       const total = t.yes + t.no;
       return [
-        `<b>${type}</b>: ${total} issue(s)`,
+        `<b>${escapeHtml(type)}</b>: ${total} issue(s)`,
         `covered by the chosen rule: ${t.yes} (${pct(t)}%)`,
         ...KINDS.map((k) => `with ${k.label.toLowerCase()}: ${t[k.value]}`),
       ].join("<br/>");
